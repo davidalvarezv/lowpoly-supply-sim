@@ -38,7 +38,7 @@ npm ci            # instalar
 npm run dev       # desarrollo local
 npm run lint      # lint + typecheck (tsc --noEmit)
 npm test          # vitest run
-npm run e2e       # playwright (smoke) -> usar --trace off
+npm run e2e       # smoke: Playwright preinstalado + PeerServer local (no ejecutar playwright install)
 npm run build     # build de producción en dist/
 npm run analyze-logs   # script de análisis de bitácoras (ver §11)
 ```
@@ -58,30 +58,34 @@ package.json
 public/
   data/fallback-es.json        # métricas de España en caché (respaldo si la API falla)
 src/
-  main.ts                      # arranque, router de pantallas
+  main.ts                      # arranque: lobby → vista de anfitrión o de jugador
   config/                      # constantes de juego (ÚNICO sitio para números de balance)
     game.ts  roles.ts  palette.ts
   sim/                         # motor puro, determinista, SIN Three.js ni DOM
-    engine.ts  rng.ts  types.ts
-    roles/ producer.ts distributor.ts buyer.ts supplier.ts
-    bots/  producerBot.ts distributorBot.ts buyerBot.ts
-    kpi.ts
+    engine.ts  rng.ts  types.ts  kpi.ts  bots.ts
   montecarlo/
-    worker.ts  runner.ts  proposals.ts   # corre en Web Worker
+    runner.ts                  # Monte Carlo puro (testeable)
+    worker.ts  client.ts       # Web Worker y su cliente
   metrics/
-    worldbank.ts  eurostat.ts  mapping.ts  cache.ts
+    fetch.ts                   # Banco Mundial + Eurostat, caché 24 h y respaldo
+    mapping.ts                 # datos → parámetros del modelo
   net/
-    protocol.ts  host.ts  client.ts  room.ts
-  render/                      # todo lo 3D
-    world.ts  lowpoly.ts  buildings/ vehicles/ effects/ labels.ts camera.ts quality.ts
+    protocol.ts                # mensajes y validación
+    peer.ts                    # envoltorio PeerJS (anfitrión / jugador)
+  game/
+    hostSession.ts             # autoridad: bucle, puestos, bots, propuestas, bitácora completa
+    clientSession.ts           # jugador: estado recibido, reconexión, bitácora propia
+  render/
+    world.ts                   # todo el mundo 3D y sus animaciones
   ui/
-    lobby.ts  rolePanel.ts  hostPanel.ts  proposals.ts  chat.ts  endScreen.ts  styles.css
+    common.ts  lobby.ts  layout.ts  hostView.ts  clientView.ts  styles.css
   log/
-    logger.ts  schema.ts  export.ts
+    logger.ts                  # bitácora (formato = docs/log-schema.json)
 scripts/
-  analyze-logs.ts              # informe automático de /logs
+  analyze-logs.ts              # informe automático de /logs (node --experimental-strip-types)
 tests/
-  unit/ ...  e2e/smoke.spec.ts
+  unit/*.test.ts               # Vitest
+  e2e/smoke.mjs                # Playwright preinstalado + PeerServer local
 docs/
   diagrama-lowpoly.png  diagrama-lowpoly-fuente.html  PROMPT-DESARROLLO.md  PROMPT-ANALISIS-LOGS.md  CONFIGURAR-GITHUB.md  log-schema.json
   informes/                    # informes de análisis de bitácoras
@@ -176,6 +180,7 @@ APIs gratuitas, **sin cuenta ni clave**, país **España (ES)**:
 - `prc_hicp_manr` IPCA mensual (respaldo de inflación más reciente).
 
 Reglas:
+- `public/data/fallback-es.json` contiene valores **aproximados** (la red del entorno de desarrollo bloqueaba las APIs). Cuando el entorno lo permita, actualízalo con datos reales y su fecha.
 - `metrics/mapping.ts` es el ÚNICO lugar donde los datos se convierten en parámetros del modelo, con funciones puras y testeadas.
 - Caché en `localStorage` 24 h. Si la red falla o el formato cambia: usar `public/data/fallback-es.json`
   (con fecha de captura) y mostrar aviso "Datos en caché del AAAA-MM-DD". Nunca bloquear la partida por la API.
@@ -258,7 +263,7 @@ Reglas:
 
 ## 10. Bitácora (logs)
 
-- Formato JSON validado contra `docs/log-schema.json` (mantener sincronizado con `src/log/schema.ts`).
+- Formato JSON validado contra `docs/log-schema.json` (mantener sincronizado con `src/log/logger.ts`; la prueba E2E lo valida con Ajv).
 - Cada jugador descarga **su** bitácora; el anfitrión descarga la bitácora **completa** de la sala.
 - Nombre: `AAAA-MM-DD_HHMM_<rol>_<CODIGO>.json` (p. ej. `2026-12-03_1730_anfitrion_K7PQ2M.json`).
 - Contenido: `meta` (versión, commit, fecha, semilla, config, rol, navegador, dispositivo),
@@ -331,9 +336,10 @@ Se activan cuando el usuario lo pide (p. ej. con `docs/PROMPT-ANALISIS-LOGS.md`)
 
 ## 13. Despliegue
 
-- `.github/workflows/deploy.yml`: en `push` a `main` → `npm ci`, `npm run lint`, `npm test`, `npm run build`,
+- `.github/workflows/deploy.yml` (ya existe): en `push` a `main` → `npm ci`, `npm run lint`, `npm test`, `npm run build`,
   `actions/configure-pages`, `actions/upload-pages-artifact` (`dist/`), `actions/deploy-pages`.
-  Permisos: `pages: write`, `id-token: write`, `contents: read`. `concurrency: pages`.
+  Permisos: `pages: write`, `id-token: write`, `contents: read`. `concurrency: pages`. En PR solo valida (sin desplegar).
+  La E2E no corre en CI (necesita el Chromium preinstalado de Claude Code); ejecútala en la sesión antes de integrar.
 - `.github/workflows/logs-issue.yml` (ya existe): crea un issue `bitacora` cuando se suben JSON a `logs/`. No modificar sin motivo.
 - No hay secretos en este proyecto. No añadir ninguno.
 

@@ -1,0 +1,13 @@
+{
+  "capturedAt": "2026-12-03",
+  "note": "Valores aproximados de referencia para España. No se pudieron descargar en el entorno de desarrollo (red bloqueada); el anfitrión descarga los datos reales en su navegador y solo usa este archivo si la API falla.",
+  "values": {
+    "inflationPct": { "value": 2.8, "period": "2024", "source": "Banco Mundial FP.CPI.TOTL.ZG (aprox.)" },
+    "gdpGrowthPct": { "value": 3.2, "period": "2024", "source": "Banco Mundial NY.GDP.MKTP.KD.ZG (aprox.)" },
+    "manufacturingPct": { "value": 11.4, "period": "2023", "source": "Banco Mundial NV.IND.MANF.ZS (aprox.)" },
+    "lpi": { "value": 3.9, "period": "2023", "source": "Banco Mundial LP.LPI.OVRL.XQ (aprox.)" },
+    "volPan": { "value": 0.05, "period": "24 meses", "source": "Eurostat sts_inpr_m C10 (aprox.)" },
+    "volTextil": { "value": 0.09, "period": "24 meses", "source": "Eurostat sts_inpr_m C13 (aprox.)" },
+    "volElectronica": { "value": 0.13, "period": "24 meses", "source": "Eurostat sts_inpr_m C26 (aprox.)" }
+  }
+}
