@@ -1,0 +1,159 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://davidalvarezv.github.io/lowpoly-supply-sim/log-schema.json",
+  "title": "Bitácora de partida - Simulación Low-Poly de Líneas de Producción",
+  "version": "1.0.0",
+  "type": "object",
+  "required": ["schemaVersion", "meta", "ticks", "events", "proposals", "metricsSource", "perf", "errors"],
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": { "type": "string", "const": "1.0.0" },
+    "meta": {
+      "type": "object",
+      "required": ["appVersion", "commit", "createdAt", "roomCode", "seed", "role", "alias", "isHostLog", "config", "client"],
+      "properties": {
+        "appVersion": { "type": "string" },
+        "commit": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "roomCode": { "type": "string", "pattern": "^[A-Z2-9]{6}$" },
+        "seed": { "type": "integer" },
+        "role": { "type": "string", "enum": ["anfitrion", "productor-panaderia", "productor-textil", "productor-electronica", "distribuidor", "comprador"] },
+        "alias": { "type": "string", "maxLength": 24 },
+        "isHostLog": { "type": "boolean" },
+        "config": {
+          "type": "object",
+          "required": ["days", "tickMs", "monteCarloN"],
+          "properties": {
+            "days": { "type": "integer", "minimum": 10, "maximum": 120 },
+            "tickMs": { "type": "integer", "minimum": 200, "maximum": 10000 },
+            "monteCarloN": { "type": "integer", "minimum": 100, "maximum": 5000 }
+          }
+        },
+        "seats": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["role", "controller"],
+            "properties": {
+              "role": { "type": "string" },
+              "controller": { "type": "string", "enum": ["humano", "bot"] },
+              "alias": { "type": "string" }
+            }
+          }
+        },
+        "client": {
+          "type": "object",
+          "properties": {
+            "userAgent": { "type": "string" },
+            "device": { "type": "string", "enum": ["escritorio", "movil", "tablet"] },
+            "quality": { "type": "string", "enum": ["alta", "baja"] }
+          }
+        },
+        "endedReason": { "type": "string", "enum": ["completada", "abandonada", "anfitrion-desconectado", "error"] }
+      }
+    },
+    "ticks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["day", "kpis"],
+        "properties": {
+          "day": { "type": "integer", "minimum": 0 },
+          "kpis": { "type": "object", "additionalProperties": { "type": "number" } },
+          "params": { "type": "object" },
+          "stock": { "type": "object", "additionalProperties": { "type": "number" } },
+          "chainHealth": { "type": "number", "minimum": 0, "maximum": 100 }
+        }
+      }
+    },
+    "events": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["day", "type"],
+        "properties": {
+          "day": { "type": "integer" },
+          "t": { "type": "number", "description": "ms desde el inicio de la partida" },
+          "type": {
+            "type": "string",
+            "enum": ["pedido", "entrega", "entrega-tardia", "rotura-stock", "averia", "caducidad", "pago",
+                     "cambio-parametros", "conexion", "desconexion", "reconexion", "bot-toma-puesto", "desincronizacion", "chat", "otro"]
+          },
+          "role": { "type": "string" },
+          "data": { "type": "object" }
+        }
+      }
+    },
+    "proposals": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "day", "targetRole", "changes", "predicted", "decision"],
+        "properties": {
+          "id": { "type": "string" },
+          "day": { "type": "integer" },
+          "targetRole": { "type": "string" },
+          "changes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["param", "from", "to"],
+              "properties": { "param": { "type": "string" }, "from": {}, "to": {} }
+            }
+          },
+          "predicted": {
+            "type": "object",
+            "required": ["kpi", "p5", "p50", "p95", "probImprove"],
+            "properties": {
+              "kpi": { "type": "string" },
+              "p5": { "type": "number" }, "p50": { "type": "number" }, "p95": { "type": "number" },
+              "probImprove": { "type": "number", "minimum": 0, "maximum": 1 },
+              "n": { "type": "integer" }
+            }
+          },
+          "decision": { "type": "string", "enum": ["aceptada", "rechazada", "sin-respuesta", "no-enviada"] },
+          "decidedBy": { "type": "string", "enum": ["humano", "bot"] },
+          "actual": { "type": ["number", "null"], "description": "valor real del KPI al final del horizonte" }
+        }
+      }
+    },
+    "metricsSource": {
+      "type": "object",
+      "required": ["origin", "values"],
+      "properties": {
+        "origin": { "type": "string", "enum": ["api", "cache-local", "fallback"] },
+        "fetchedAt": { "type": "string" },
+        "values": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "properties": { "value": { "type": "number" }, "period": { "type": "string" }, "source": { "type": "string" } }
+          }
+        },
+        "failures": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "perf": {
+      "type": "object",
+      "properties": {
+        "fpsAvg": { "type": "number" }, "fpsMin": { "type": "number" },
+        "latencyAvgMs": { "type": "number" }, "latencyP95Ms": { "type": "number" },
+        "tickDurationAvgMs": { "type": "number" }, "monteCarloAvgMs": { "type": "number" },
+        "reconnects": { "type": "integer" }
+      }
+    },
+    "errors": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["t", "message"],
+        "properties": {
+          "t": { "type": "number" }, "day": { "type": "integer" },
+          "message": { "type": "string" }, "stack": { "type": "string" },
+          "source": { "type": "string", "enum": ["window", "promise", "worker", "red", "render", "sim"] }
+        }
+      }
+    },
+    "feedback": { "type": "string", "maxLength": 1000 }
+  }
+}

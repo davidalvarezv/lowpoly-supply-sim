@@ -1,0 +1,50 @@
+name: Bitácoras nuevas
+
+on:
+  push:
+    branches: [main]
+    paths: ['logs/**.json']
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  abrir-issue:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Detectar y validar bitácoras añadidas
+        id: logs
+        run: |
+          jq -r '.commits[].added[]' "$GITHUB_EVENT_PATH" | grep -E '^logs/.*\.json$' | sort -u > added.txt || true
+          if [ ! -s added.txt ]; then echo "count=0" >> "$GITHUB_OUTPUT"; exit 0; fi
+          {
+            echo "Se han subido bitácoras nuevas a \`logs/\`:"
+            echo
+            while read -r f; do
+              if [ ! -f "$f" ]; then continue; fi
+              if jq -e '.schemaVersion and .meta and .ticks' "$f" >/dev/null 2>&1; then
+                role=$(jq -r '.meta.role // "?"' "$f"); room=$(jq -r '.meta.roomCode // "?"' "$f")
+                errs=$(jq -r '(.errors // []) | length' "$f")
+                echo "- ✅ \`$f\` — rol: $role, sala: $room, errores: $errs"
+              else
+                echo "- ⚠️ \`$f\` — JSON inválido o sin campos obligatorios"
+              fi
+            done < added.txt
+            echo
+            echo "**Siguiente paso:** abre una sesión de Claude Code Web en este repositorio y pega el prompt de"
+            echo "\`docs/PROMPT-ANALISIS-LOGS.md\` (reglas en \`CLAUDE.md §11\`)."
+          } > body.md
+          echo "count=$(wc -l < added.txt)" >> "$GITHUB_OUTPUT"
+
+      - name: Crear issue
+        if: steps.logs.outputs.count != '0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh issue create \
+            --title "Bitácoras nuevas: ${{ steps.logs.outputs.count }} archivo(s) — $(date -u +%Y-%m-%d)" \
+            --body-file body.md \
+            --label bitacora
